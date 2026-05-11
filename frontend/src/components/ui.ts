@@ -1,0 +1,222 @@
+import type { BaseCurrency, ExchangeRates } from '../types/currency';
+import { emitAppEvent, onAppEvent, formatCurrency } from '../events/trayEvents';
+import { baseOptions, getVisibleTargets, defaultBaseCurrency } from '../services/exchangeService';
+
+// ── Currency metadata ──────────────────────────────────────────────────────────
+
+const CURRENCY_META: Record<string, { flag: string; name: string }> = {
+  USD: { flag: '🇺🇸', name: 'US Dollar' },
+  EUR: { flag: '🇪🇺', name: 'Euro' },
+  GBP: { flag: '🇬🇧', name: 'British Pound' },
+  BRL: { flag: '🇧🇷', name: 'Brazilian Real' },
+  JPY: { flag: '🇯🇵', name: 'Japanese Yen' },
+  AUD: { flag: '🇦🇺', name: 'Australian Dollar' },
+  CAD: { flag: '🇨🇦', name: 'Canadian Dollar' },
+  CHF: { flag: '🇨🇭', name: 'Swiss Franc' },
+  MXN: { flag: '🇲🇽', name: 'Mexican Peso' },
+  CNY: { flag: '🇨🇳', name: 'Chinese Yuan' },
+};
+
+function getMeta(code: string) {
+  return CURRENCY_META[code] ?? { flag: '💱', name: code };
+}
+
+// ── DOM helpers ────────────────────────────────────────────────────────────────
+
+function getElement<T extends HTMLElement>(id: string): T {
+  return document.getElementById(id) as T;
+}
+
+// ── Header markup ──────────────────────────────────────────────────────────────
+
+const headerMarkup = `
+  <div class="panel-header">
+    <div class="header-left">
+      <div class="header-icon">💱</div>
+      <div class="header-text">
+        <h1>Currency Rates</h1>
+        <p class="subtitle">Live exchange quotes</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button id="close-button" class="icon-button" title="Close window">✕</button>
+    </div>
+  </div>
+`;
+
+// ── Component builders ─────────────────────────────────────────────────────────
+
+function buildBaseSelect(currentBase: BaseCurrency): HTMLElement {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'field-group';
+  wrapper.innerHTML = '<span class="field-label">Base currency</span>';
+
+  const select = document.createElement('select');
+  select.id = 'base-select';
+
+  baseOptions.forEach((currency) => {
+    const { flag, name } = getMeta(currency);
+    const option = document.createElement('option');
+    option.value = currency;
+    option.textContent = `${flag}  ${currency} — ${name}`;
+    option.selected = currency === currentBase;
+    select.appendChild(option);
+  });
+
+  select.addEventListener('change', () => emitAppEvent('base-change', select.value));
+  wrapper.appendChild(select);
+  return wrapper;
+}
+
+let previousRates: Record<string, number> = {};
+
+function buildRateItem(currency: string, base: string, value: number, previousValue?: number): HTMLElement {
+  const { flag, name } = getMeta(currency);
+  const item = document.createElement('div');
+  item.className = 'rate-item';
+  item.id = `rate-${currency}`;
+
+  let trendIcon = '—';
+  let trendClass = 'trend-flat';
+  
+  if (previousValue !== undefined) {
+    if (value > previousValue) {
+      trendIcon = '▲';
+      trendClass = 'trend-up';
+    } else if (value < previousValue) {
+      trendIcon = '▼';
+      trendClass = 'trend-down';
+    }
+  }
+
+  item.innerHTML = `
+    <div class="rate-label">
+      <span class="rate-flag">${flag}</span>
+      <div class="rate-info">
+        <span class="rate-code">${currency}</span>
+      </div>
+    </div>
+    <div class="rate-value-container">
+      <span class="rate-value">${formatCurrency(value, currency)}</span>
+      <span class="rate-trend ${trendClass}">${trendIcon}</span>
+    </div>
+  `;
+  return item;
+}
+
+function buildRateList(rates: ExchangeRates): HTMLElement {
+  const list = document.createElement('div');
+  list.className = 'rate-list';
+
+  getVisibleTargets(rates.base as BaseCurrency).forEach((currency) => {
+    const value = rates.rates[currency] ?? 0;
+    const cacheKey = `${rates.base}-${currency}`;
+    const prevValue = previousRates[cacheKey];
+    
+    list.appendChild(buildRateItem(currency, rates.base, value, prevValue));
+    previousRates[cacheKey] = value;
+  });
+
+  return list;
+}
+
+// ── Public API ─────────────────────────────────────────────────────────────────
+
+export function renderApp(): void {
+  const appRoot = document.getElementById('app') as HTMLDivElement;
+
+  const shell = document.createElement('div');
+  shell.className = 'app-shell';
+  shell.innerHTML = `
+    ${headerMarkup}
+    <div id="controls" class="controls"></div>
+    <div id="status" class="status"></div>
+    <div id="rates" class="rates"></div>
+  `;
+
+  appRoot.replaceChildren(shell);
+
+  const controls = getElement<HTMLElement>('controls');
+  controls.appendChild(buildBaseSelect(defaultBaseCurrency));
+
+  const closeBtn = getElement('close-button');
+  closeBtn.addEventListener('click', async () => {
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      await invoke('close_window');
+    } catch (e) {
+      console.error('Failed to hide window:', e);
+    }
+  });
+}
+
+export function showLoading(): void {
+  getElement('status').innerHTML = '<div class="status-badge loading">Loading latest rates…</div>';
+  getElement('rates').innerHTML = '';
+}
+
+export function showError(message: string): void {
+  getElement('status').innerHTML = `<div class="status-badge error">⚠ ${message}</div>`;
+  getElement('rates').innerHTML = '';
+}
+
+export function updateRates(rates: ExchangeRates, isTick = false): void {
+  if (!isTick) {
+    const updatedAt = new Date(rates.date).toLocaleDateString(undefined, {
+      year: 'numeric', month: 'short', day: 'numeric',
+    });
+
+    getElement('status').innerHTML = `
+      <div class="status-row">
+        <span>Last updated</span>
+        <strong>${updatedAt}</strong>
+      </div>
+    `;
+  }
+
+  const ratesEl = getElement('rates');
+  
+  // First time or base changed: full render
+  if (ratesEl.childElementCount === 0 || ratesEl.dataset.base !== rates.base) {
+    ratesEl.dataset.base = rates.base;
+    ratesEl.replaceChildren(buildRateList(rates));
+    return;
+  }
+
+  // Live tick: update values and arrows without recreating DOM elements
+  getVisibleTargets(rates.base as BaseCurrency).forEach((currency) => {
+    const value = rates.rates[currency] ?? 0;
+    const cacheKey = `${rates.base}-${currency}`;
+    const prevValue = previousRates[cacheKey];
+    
+    const item = document.getElementById(`rate-${currency}`);
+    if (item) {
+      const valueEl = item.querySelector('.rate-value');
+      const trendEl = item.querySelector('.rate-trend');
+      
+      if (valueEl) valueEl.textContent = formatCurrency(value, currency);
+      
+      if (trendEl && prevValue !== undefined && value !== prevValue) {
+        if (value > prevValue) {
+          trendEl.textContent = '▲';
+          trendEl.className = 'rate-trend trend-up';
+        } else {
+          trendEl.textContent = '▼';
+          trendEl.className = 'rate-trend trend-down';
+        }
+      }
+    }
+    previousRates[cacheKey] = value;
+  });
+}
+
+export function bindAppEvents(
+  onRefresh: () => void,
+  onBaseChange: (base: BaseCurrency) => void,
+): void {
+  onAppEvent('refresh', onRefresh);
+  onAppEvent('base-change', (event) => {
+    const base = (event as CustomEvent<string>).detail as BaseCurrency;
+    onBaseChange(base);
+  });
+}

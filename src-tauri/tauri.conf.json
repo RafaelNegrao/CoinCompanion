@@ -1,0 +1,35 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Currency Rates",
+  "version": "0.1.0",
+  "identifier": "com.myportfolio.currencyrates",
+  "build": {
+    "beforeBuildCommand": "npm --prefix frontend run build",
+    "beforeDevCommand": "npm --prefix frontend run dev",
+    "devUrl": "http://localhost:4173",
+    "frontendDist": "../frontend/dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "url": "index.html",
+        "transparent": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "resizable": false,
+
+        "width": 370,
+        "height": 480,
+        "skipTaskbar": true,
+        "visible": false,
+        "shadow": false
+      }
+    ]
+  },
+
+  "bundle": {
+    "active": false,
+    "icon": ["icons/icon.png", "icons/icon.ico"]
+  }
+}
