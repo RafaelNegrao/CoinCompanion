@@ -69,9 +69,9 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 16px;
   flex-shrink: 0;
   box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
+  color: #fff;
 }
 
 .header-text h1 {
@@ -105,7 +105,6 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
   transition: all 0.18s ease;
   flex-shrink: 0;
 }
@@ -143,6 +142,43 @@ body {
   gap: 6px;
 }
 
+.controls-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.controls-row select {
+  flex: 1;
+}
+
+#amount-input {
+  width: 72px;
+  flex-shrink: 0;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e8eeff;
+  font-size: 0.88rem;
+  font-family: inherit;
+  font-weight: 500;
+  outline: none;
+  text-align: center;
+  transition: border-color 0.16s ease;
+  -moz-appearance: textfield;
+}
+
+#amount-input::-webkit-outer-spin-button,
+#amount-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+}
+
+#amount-input:focus {
+  border-color: rgba(99, 102, 241, 0.4);
+}
+
+
 .field-label {
   font-size: 0.7rem;
   font-weight: 500;
@@ -151,7 +187,8 @@ body {
   color: #4d5f8a;
 }
 
-.field-group select {
+.field-group select,
+.controls-row select {
   width: 100%;
   padding: 9px 12px;
   border-radius: 10px;
@@ -303,9 +340,11 @@ body {
 }
 
 .rate-trend {
-  font-size: 0.75rem;
-  width: 12px;
-  text-align: center;
+  width: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .trend-up {
@@ -319,3 +358,12 @@ body {
 .trend-flat {
   color: transparent;
 }
+
+/* ─── Lucide SVG base ────────────────────────────────────── */
+
+.lucide {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+

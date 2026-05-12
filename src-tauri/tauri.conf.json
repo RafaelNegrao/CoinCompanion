@@ -30,6 +30,6 @@
 
   "bundle": {
     "active": false,
-    "icon": ["icons/icon.png", "icons/icon.ico"]
+    "icon": ["../assets/currency.ico"]
   }
 }

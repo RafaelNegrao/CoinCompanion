@@ -3,8 +3,13 @@ import { renderApp, showError, showLoading, updateRates, bindAppEvents } from '.
 import { fetchExchangeRates, defaultBaseCurrency } from './services/exchangeService';
 import type { BaseCurrency } from './types/currency';
 
+// ── State ─────────────────────────────────────────────────────────────────────
+
 let currentBase: BaseCurrency = defaultBaseCurrency;
 let currentRates: import('./types/currency').ExchangeRates | null = null;
+let currentAmount = 1;
+
+// ── Market ────────────────────────────────────────────────────────────────────
 
 async function loadRates() {
   try {
@@ -19,7 +24,6 @@ async function loadRates() {
 
 function tickMarket() {
   if (!currentRates) return;
-  // Apply jitter locally to simulate live trading
   const newData = { ...currentRates, rates: { ...currentRates.rates } };
   for (const key in newData.rates) {
     const jitter = (Math.random() - 0.5) * 0.0006;
@@ -29,25 +33,29 @@ function tickMarket() {
   updateRates(newData, true);
 }
 
-function setupEventBridge() {
-  bindAppEvents(loadRates, (base) => {
-    currentBase = base;
-    loadRates();
-  });
+// ── Event bridge ──────────────────────────────────────────────────────────────
 
-  listen('tray-toggle', () => {
-    loadRates();
-  });
+function setupEventBridge() {
+  bindAppEvents(
+    loadRates,
+    (base) => { currentBase = base; loadRates(); },
+    (amount) => {
+      currentAmount = amount;
+      if (currentRates) updateRates(currentRates, true);
+    },
+  );
+
+  listen('tray-toggle', () => { loadRates(); });
 }
+
+// ── Init ──────────────────────────────────────────────────────────────────────
 
 function initialize() {
   renderApp();
   setupEventBridge();
   loadRates();
-  
-  // Real network fetch every 60 seconds
-  setInterval(loadRates, 60000);
-  // Live market tick every 0.5s (500ms)
+
+  setInterval(loadRates, 60_000);
   setInterval(tickMarket, 500);
 }
 

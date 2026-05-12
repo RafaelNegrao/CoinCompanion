@@ -9,7 +9,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.7.0"
+    "@tauri-apps/api": "^2.7.0",
+    "lucide": "^1.14.0"
   },
   "devDependencies": {
     "@types/node": "^20.11.0",

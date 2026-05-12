@@ -1,6 +1,9 @@
 import type { BaseCurrency, ExchangeRates } from '../types/currency';
 import { emitAppEvent, onAppEvent, formatCurrency } from '../events/trayEvents';
 import { baseOptions, getVisibleTargets, defaultBaseCurrency } from '../services/exchangeService';
+import { iconTrendingUp, iconClose, iconArrowUp, iconArrowDown, iconMinus } from '../icons';
+
+export type { AppEvent } from '../events/trayEvents';
 
 // ── Currency metadata ──────────────────────────────────────────────────────────
 
@@ -18,7 +21,7 @@ const CURRENCY_META: Record<string, { flag: string; name: string }> = {
 };
 
 function getMeta(code: string) {
-  return CURRENCY_META[code] ?? { flag: '💱', name: code };
+  return CURRENCY_META[code] ?? { flag: code, name: code };
 }
 
 // ── DOM helpers ────────────────────────────────────────────────────────────────
@@ -32,14 +35,14 @@ function getElement<T extends HTMLElement>(id: string): T {
 const headerMarkup = `
   <div class="panel-header">
     <div class="header-left">
-      <div class="header-icon">💱</div>
+      <div class="header-icon">${iconTrendingUp}</div>
       <div class="header-text">
         <h1>Currency Rates</h1>
         <p class="subtitle">Live exchange quotes</p>
       </div>
     </div>
     <div class="header-actions">
-      <button id="close-button" class="icon-button" title="Close window">✕</button>
+      <button id="close-button" class="icon-button" title="Close window">${iconClose}</button>
     </div>
   </div>
 `;
@@ -50,6 +53,9 @@ function buildBaseSelect(currentBase: BaseCurrency): HTMLElement {
   const wrapper = document.createElement('div');
   wrapper.className = 'field-group';
   wrapper.innerHTML = '<span class="field-label">Base currency</span>';
+
+  const row = document.createElement('div');
+  row.className = 'controls-row';
 
   const select = document.createElement('select');
   select.id = 'base-select';
@@ -64,11 +70,28 @@ function buildBaseSelect(currentBase: BaseCurrency): HTMLElement {
   });
 
   select.addEventListener('change', () => emitAppEvent('base-change', select.value));
-  wrapper.appendChild(select);
+
+  const amountInput = document.createElement('input');
+  amountInput.id = 'amount-input';
+  amountInput.type = 'number';
+  amountInput.min = '0';
+  amountInput.step = 'any';
+  amountInput.value = '1';
+  amountInput.placeholder = '1';
+  amountInput.addEventListener('input', () => {
+    const parsed = parseFloat(amountInput.value);
+    currentAmount = isNaN(parsed) || parsed <= 0 ? 1 : parsed;
+    emitAppEvent('amount-change', currentAmount);
+  });
+
+  row.appendChild(select);
+  row.appendChild(amountInput);
+  wrapper.appendChild(row);
   return wrapper;
 }
 
 let previousRates: Record<string, number> = {};
+let currentAmount = 1;
 
 function buildRateItem(currency: string, base: string, value: number, previousValue?: number): HTMLElement {
   const { flag, name } = getMeta(currency);
@@ -76,15 +99,15 @@ function buildRateItem(currency: string, base: string, value: number, previousVa
   item.className = 'rate-item';
   item.id = `rate-${currency}`;
 
-  let trendIcon = '—';
+  let trendSvg = iconMinus;
   let trendClass = 'trend-flat';
   
   if (previousValue !== undefined) {
     if (value > previousValue) {
-      trendIcon = '▲';
+      trendSvg = iconArrowUp;
       trendClass = 'trend-up';
     } else if (value < previousValue) {
-      trendIcon = '▼';
+      trendSvg = iconArrowDown;
       trendClass = 'trend-down';
     }
   }
@@ -97,10 +120,11 @@ function buildRateItem(currency: string, base: string, value: number, previousVa
       </div>
     </div>
     <div class="rate-value-container">
-      <span class="rate-value">${formatCurrency(value, currency)}</span>
-      <span class="rate-trend ${trendClass}">${trendIcon}</span>
+      <span class="rate-value">${flag} ${formatCurrency(value * currentAmount)}</span>
+      <span class="rate-trend ${trendClass}">${trendSvg}</span>
     </div>
   `;
+
   return item;
 }
 
@@ -156,7 +180,7 @@ export function showLoading(): void {
 }
 
 export function showError(message: string): void {
-  getElement('status').innerHTML = `<div class="status-badge error">⚠ ${message}</div>`;
+  getElement('status').innerHTML = `<div class="status-badge error"><span class="error-icon">!</span> ${message}</div>`;
   getElement('rates').innerHTML = '';
 }
 
@@ -194,14 +218,14 @@ export function updateRates(rates: ExchangeRates, isTick = false): void {
       const valueEl = item.querySelector('.rate-value');
       const trendEl = item.querySelector('.rate-trend');
       
-      if (valueEl) valueEl.textContent = formatCurrency(value, currency);
+      if (valueEl) valueEl.textContent = `${getMeta(currency).flag} ${formatCurrency(value * currentAmount)}`;
       
       if (trendEl && prevValue !== undefined && value !== prevValue) {
         if (value > prevValue) {
-          trendEl.textContent = '▲';
+          trendEl.innerHTML = iconArrowUp;
           trendEl.className = 'rate-trend trend-up';
         } else {
-          trendEl.textContent = '▼';
+          trendEl.innerHTML = iconArrowDown;
           trendEl.className = 'rate-trend trend-down';
         }
       }
@@ -213,10 +237,16 @@ export function updateRates(rates: ExchangeRates, isTick = false): void {
 export function bindAppEvents(
   onRefresh: () => void,
   onBaseChange: (base: BaseCurrency) => void,
+  onAmountChange: (amount: number) => void,
 ): void {
   onAppEvent('refresh', onRefresh);
   onAppEvent('base-change', (event) => {
     const base = (event as CustomEvent<string>).detail as BaseCurrency;
     onBaseChange(base);
   });
+  onAppEvent('amount-change', (event) => {
+    const amount = (event as CustomEvent<number>).detail;
+    onAmountChange(amount);
+  });
 }
+
