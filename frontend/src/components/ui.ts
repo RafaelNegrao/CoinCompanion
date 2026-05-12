@@ -64,7 +64,7 @@ function buildBaseSelect(currentBase: BaseCurrency): HTMLElement {
     const { flag, name } = getMeta(currency);
     const option = document.createElement('option');
     option.value = currency;
-    option.textContent = `${flag}  ${currency} — ${name}`;
+    option.textContent = `${flag}  ${currency} · ${name}`;
     option.selected = currency === currentBase;
     select.appendChild(option);
   });
